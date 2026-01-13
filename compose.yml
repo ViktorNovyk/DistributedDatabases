@@ -1,9 +1,30 @@
 services:
-  postgres:
-    image: 'postgres:18.1-alpine3.23'
-    ports:
-      - '5432:5432'
+  # https://docs.hazelcast.com/hazelcast/5.6/getting-started/get-started-docker#step-2-start-a-local-member
+  # Using local IP address for the HZ_NETWORK_PUBLICADDRESS
+  hazelcast-member-1:
+    image: hazelcast/hazelcast:5.4.0-slim-jdk21
+    volumes:
+      - ./hazelcast.yaml:/opt/hazelcast/etc/hazelcast.yaml
     environment:
-      POSTGRES_DB: postgres
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: mypassword
+      - HAZELCAST_CONFIG=/opt/hazelcast/etc/hazelcast.yaml
+      - HZ_NETWORK_PUBLICADDRESS=192.168.0.100:5701
+    ports:
+      - "5701:5701"
+  hazelcast-member-2:
+    image: hazelcast/hazelcast:5.4.0-slim-jdk21
+    volumes:
+      - ./hazelcast.yaml:/opt/hazelcast/etc/hazelcast.yaml
+    environment:
+      - HAZELCAST_CONFIG=/opt/hazelcast/etc/hazelcast.yaml
+      - HZ_NETWORK_PUBLICADDRESS=192.168.0.100:5702
+    ports:
+      - "5702:5701"
+  hazelcast-member-3:
+    image: hazelcast/hazelcast:5.4.0-slim-jdk21
+    volumes:
+      - ./hazelcast.yaml:/opt/hazelcast/etc/hazelcast.yaml
+    environment:
+      - HAZELCAST_CONFIG=/opt/hazelcast/etc/hazelcast.yaml
+      - HZ_NETWORK_PUBLICADDRESS=192.168.0.100:5703
+    ports:
+      - "5703:5701"

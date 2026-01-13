@@ -2,7 +2,7 @@ package com.example.ds.counter;
 
 
 public interface CounterService {
-  Integer increment(int userId);
+  Integer increment(int capitalId);
 
-  Integer counter(int userId);
+  Integer counter(int capitalId);
 }

@@ -21,7 +21,7 @@ public abstract class PartSimulation extends Simulation {
           .on(
               exec(
                   http("request_inc")
-                      .post(incUrl(part(), userId()))
+                      .post(incUrl(part(), capitalId()))
                       .requestTimeout(Duration.of(5L, ChronoUnit.MINUTES))
                       .check(status().is(200))));
 
@@ -29,7 +29,7 @@ public abstract class PartSimulation extends Simulation {
       scenario("Check count")
           .exec(
               http("check_count")
-                  .get(countUrl(part(), userId()))
+                  .get(countUrl(part(), capitalId()))
                   .silent()
                   .check(status().is(200))
                   .check(bodyString().is("100000")));
@@ -39,15 +39,15 @@ public abstract class PartSimulation extends Simulation {
         .protocols(httpProtocol);
   }
 
-  private String incUrl(final String part, final int userId) {
-    return "/%s/inc/%d".formatted(part, userId);
+  private String incUrl(final String part, final int capitalId) {
+    return "/%s/inc/%d".formatted(part, capitalId);
   }
 
-  private String countUrl(final String part, final int userId) {
-    return "/%s/count/%d".formatted(part, userId);
+  private String countUrl(final String part, final int capitalId) {
+    return "/%s/count/%d".formatted(part, capitalId);
   }
 
   protected abstract String part();
 
-  protected abstract int userId();
+  protected abstract int capitalId();
 }
