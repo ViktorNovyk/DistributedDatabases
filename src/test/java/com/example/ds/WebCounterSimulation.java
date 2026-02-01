@@ -8,7 +8,7 @@ import io.gatling.javaapi.http.*;
 import java.time.Duration;
 import java.time.temporal.ChronoUnit;
 
-public abstract class PartSimulation extends Simulation {
+public  class WebCounterSimulation extends Simulation {
 
   HttpProtocolBuilder httpProtocol =
       http.baseUrl("http://localhost:8080")
@@ -21,7 +21,7 @@ public abstract class PartSimulation extends Simulation {
           .on(
               exec(
                   http("request_inc")
-                      .post(incUrl(part(), capitalId()))
+                      .post("/counter/inc")
                       .requestTimeout(Duration.of(5L, ChronoUnit.MINUTES))
                       .check(status().is(200))));
 
@@ -29,7 +29,7 @@ public abstract class PartSimulation extends Simulation {
       scenario("Check count")
           .exec(
               http("check_count")
-                  .get(countUrl(part(), capitalId()))
+                  .get("/counter")
                   .silent()
                   .check(status().is(200))
                   .check(bodyString().is("100000")));
@@ -38,16 +38,4 @@ public abstract class PartSimulation extends Simulation {
     setUp(scn.injectOpen(atOnceUsers(10)).andThen(checkScn.injectOpen(atOnceUsers(1))))
         .protocols(httpProtocol);
   }
-
-  private String incUrl(final String part, final int capitalId) {
-    return "/%s/inc/%d".formatted(part, capitalId);
-  }
-
-  private String countUrl(final String part, final int capitalId) {
-    return "/%s/count/%d".formatted(part, capitalId);
-  }
-
-  protected abstract String part();
-
-  protected abstract int capitalId();
 }

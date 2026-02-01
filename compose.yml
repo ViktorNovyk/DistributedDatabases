@@ -1,30 +1,8 @@
 services:
-  # https://docs.hazelcast.com/hazelcast/5.6/getting-started/get-started-docker#step-2-start-a-local-member
-  # Using local IP address for the HZ_NETWORK_PUBLICADDRESS
-  hazelcast-member-1:
-    image: hazelcast/hazelcast:5.4.0-slim-jdk21
-    volumes:
-      - ./hazelcast.yaml:/opt/hazelcast/etc/hazelcast.yaml
-    environment:
-      - HAZELCAST_CONFIG=/opt/hazelcast/etc/hazelcast.yaml
-      - HZ_NETWORK_PUBLICADDRESS=192.168.0.100:5701
+  mongo:
+    image: mongo:8.2.4-noble
+    restart: always
     ports:
-      - "5701:5701"
-  hazelcast-member-2:
-    image: hazelcast/hazelcast:5.4.0-slim-jdk21
-    volumes:
-      - ./hazelcast.yaml:/opt/hazelcast/etc/hazelcast.yaml
+      - "27017:27017"
     environment:
-      - HAZELCAST_CONFIG=/opt/hazelcast/etc/hazelcast.yaml
-      - HZ_NETWORK_PUBLICADDRESS=192.168.0.100:5702
-    ports:
-      - "5702:5701"
-  hazelcast-member-3:
-    image: hazelcast/hazelcast:5.4.0-slim-jdk21
-    volumes:
-      - ./hazelcast.yaml:/opt/hazelcast/etc/hazelcast.yaml
-    environment:
-      - HAZELCAST_CONFIG=/opt/hazelcast/etc/hazelcast.yaml
-      - HZ_NETWORK_PUBLICADDRESS=192.168.0.100:5703
-    ports:
-      - "5703:5701"
+      MONGO_INITDB_DATABASE: website
