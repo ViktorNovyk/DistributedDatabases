@@ -1,0 +1,17 @@
+services:
+  cassandra-app:
+    image: cassandra:5.0.6-bookworm
+    container_name: 'cassandra-app'
+    ports:
+      - "9042:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: "counter-cluster"
+      CASSANDRA_SEEDS: "cassandra-app"
+      MAX_HEAP_SIZE: 512m
+      HEAP_NEWSIZE: 128m
+    healthcheck:
+      test: [ "CMD", "cqlsh", "-e", "describe keyspaces" ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+

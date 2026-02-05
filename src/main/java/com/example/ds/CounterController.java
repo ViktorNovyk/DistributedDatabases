@@ -5,19 +5,24 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping(path = "/counter")
 public class CounterController {
-  private final CounterSerivce counterSerivce;
+  private final CounterService counterService;
 
-  public CounterController(CounterSerivce counterSerivce) {
-    this.counterSerivce = counterSerivce;
+  public CounterController(CounterService counterService) {
+    this.counterService = counterService;
   }
 
   @PostMapping(path = "/inc")
-  public Number increment() {
-    return counterSerivce.increment();
+  public void increment() {
+    counterService.increment();
+  }
+
+  @PostMapping(path = "/reset")
+  public void reset() {
+    counterService.reset();
   }
 
   @GetMapping
   public Object get() {
-    return counterSerivce.get();
+    return counterService.get();
   }
 }

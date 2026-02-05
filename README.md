@@ -1,4 +1,4 @@
-# Task 4
+# Task 5
 
 ## Project Setup
 
@@ -17,336 +17,296 @@ Make sure you have the following installed:
 
 ## Part 1
 
-Run mongodb:
+Run cassandra:
 ```shell
 docker compose -f compose.yml up -d
+docker exec -it cassandra-1 nodetool status
 docker ps
-docker exec -ti <contaienr_id> mongosh
+docker exec -it cassandra-1 cqlsh
 test> use website
 ```
 
-
-
-### Створіть декілька товарів з різним набором властивостей Phone/TV/Smart Watch/
-
-```shell
-db.products.insertMany([
-  { "_id": 1, "category": "watch", "model": "ultra", "producer": "apple", price: 100},
-  { "_id": 2, "category": "watch", "model": "fe", "producer": "samsung", price: 90},
-  { "_id": 3, "category": "phone", "model": "pixel", "producer": "google", price: 400},
-  { "_id": 4, "category": "phone", "model": "x9", "producer": "oppo", price: 450},
-  { "_id": 5, "category": "tv", "model": "g5", "producer": "lg", price: 850},
-  { "_id": 6, "category": "tv", "model": "bravia", "producer": "sony", price: 650},
-  { "_id": 7, "category": "tv", "model": "neo", "producer": "samsung", price: 750}
-])
+#### Keyspace
+```cassandraql
+CREATE KEYSPACE IF NOT EXISTS website
+WITH REPLICATION = {
+  'class' : 'SimpleStrategy',
+  'replication_factor' : 1
+};
 ```
-![screenshot1](./screenshots/screenshot1.png)
+## Part 1.1
+#### Items table
+```cassandraql
+create table website.items (
+  category text,
+  item_id int,
+  name text,
+  model text,
+  producer text,
+  price int,
+  attrs map<text, text>, 
+  primary key ((category), price, item_id)
+) with clustering order by (price asc, item_id asc);
 
-
-
-### Напишіть запит, який виводіть усі товари (відображення у JSON)
-
-```shell
-db.products.find({})
-```
-```mongodb-json
-[
-  { _id: 1, category: 'watch', model: 'ultra', producer: 'apple', price: 100 },
-  { _id: 2, category: 'watch', model: 'fe', producer: 'samsung', price: 90 },
-  { _id: 3, category: 'phone', model: 'pixel', producer: 'google', price: 400 },
-  { _id: 4, category: 'phone', model: 'x9', producer: 'oppo', price: 450 },
-  { _id: 5, category: 'tv', model: 'g5', producer: 'lg', price: 850 },
-  { _id: 6, category: 'tv', model: 'bravia', producer: 'sony', price: 650 },
-  { _id: 7, category: 'tv', model: 'neo', producer: 'samsung', price: 750 }
-]
-```
-![screenshot2](./screenshots/screenshot2.png)
-
-
-
-### Підрахуйте скільки товарів у певної категорії
-```shell
-db.products.countDocuments({'category': 'tv'})
+create index items_name on website.items (name) using 'sai';
+create index items_producer on website.items (producer) using 'sai';
+create index items_attrs_keys on website.items (keys(attrs)) using 'sai';
+create index items_attrs_entries on website.items (entries(attrs)) using 'sai';
 ```
 
-![screenshot3](./screenshots/screenshot3.png)
-
-
-
-### Підрахуйте скільки є різних категорій товарів
-```shell
-db.products.distinct('category').length
+### Initial data
+```cassandraql
+insert into website.items(category, price, item_id, name, model, producer, attrs) values ('watch', 100, 1, 'Apple watch ultra', 'ultra', 'apple', {'os': 'watch OS 12', 'display-type': 'oled'});
+insert into website.items(category, price, item_id, name, model, producer, attrs) values ('watch', 90, 2, 'Samsung Galaxy', 'galaxy', 'samsung', {'os': 'Wear OS', 'display-type': 'amoled'});
+insert into website.items(category, price, item_id, name, model, producer, attrs) values ('tv', 850, 3, 'LG G5', 'g5', 'lg', {'os': 'WebOS', 'display-frequency': '120'});
+insert into website.items(category, price, item_id, name, model, producer, attrs) values ('tv', 650, 4, 'Sony bravia', 'bravia', 'sony', {'os': 'AndroidTV', 'display-frequency': '120'});
+insert into website.items(category, price, item_id, name, model, producer, attrs) values ('tv', 750, 5, 'SSamsung NEO', 'neo', 'samsung', {'os': 'Tizen', 'display-frequency': '100'});
 ```
-![screenshot4](./screenshots/screenshot4.png)
 
+### Напишіть запит, який показує структуру створеної таблиці (команда DESCRIBE)
+![screnshot1](./screenshots/screenshot1.png)
 
-
-### Виведіть список всіх виробників товарів без повторів
-```shell
-db.products.distinct('producer')
+### Напишіть запит, який виводить усі товари в певній категорії відсортовані за ціною
+```cassandraql
+select * from website.items where category = 'tv' order by price asc;
 ```
-![screenshot5](./screenshots/screenshot5.png)
+![screnshot2](./screenshots/screenshot2.png)
 
+### Напишіть запити, які вибирають товари за різними критеріями в межах певної категорії:
 
-
-### Напишіть запити, які вибирають товари за різними критеріям і їх сукупності:
-#### категорія та ціна (в проміжку) - конструкція $and,
-```shell
-db.products.find({
-  'category': 'tv',
-  price: {
-    $gte: 700,
-    $lte: 800
-  }
-})
+#### назва
+```cassandraql
+select * from website.items where category = 'tv' and name = 'LG G5';
 ```
-![screenshot6](./screenshots/screenshot6.png)
-#### модель чи одна чи інша - конструкція $or,
-```shell
-db.products.find({
-  $or: [
-    { "model": "pixel"},
-    { "model": "ultra"}
-  ]
-})
+![screnshot3](./screenshots/screenshot3.png)
+
+#### ціна (в проміжку)
+```cassandraql
+select * from website.items where category = 'tv' and price > 600 and price < 800;
 ```
-![screenshot7](./screenshots/screenshot7.png)
+![screnshot4](./screenshots/screenshot4.png)
 
-#### виробники з переліку - конструкція $in
-```shell
-db.products.find({
-  "producer": { $in: ["samsung", "google"]}
-})
+#### ціна та виробник 
+```cassandraql
+select * from website.items where category = 'watch' and price = 90 and producer = 'samsung';
 ```
-![screenshot8](./screenshots/screenshot8.png)
+![screnshot5](./screenshots/screenshot5.png)
 
-
-
-### Оновить запитом (updateMany) певні товари, змінивши існуючі значення і додайте нові властивості (характеристики) усім товарам за певним критерієм
-```shell
-db.products.updateMany(
-  { category: "watch", producer: "apple" },
-  {
-    $set: {
-      features: ["gps", "waterproof"]
-    }
-  }
-)
+### Напишіть запити, які вибирають товари за:
+#### наявність певних характеристик
+```cassandraql
+select * from website.items where category = 'tv' and attrs contains key 'os';
 ```
-![screenshot9](./screenshots/screenshot9.png)
+![screnshot6](./screenshots/screenshot6.png)
 
-
-
-### Знайдіть товари у яких є (присутнє поле) певні властивості
-```shell
-db.products.find({
-  'features': { $exists: true }
-})
+#### певна характеристика та її значення
+```cassandraql
+select * from website.items where category = 'tv' and attrs['os'] = 'AndroidTV';
 ```
-![screenshot10](./screenshots/screenshot10.png)
+![screnshot7](./screenshots/screenshot7.png)
 
-
-
-### Для знайдених товарів збільшіть їх вартість на певну суму
-```shell
-db.products.updateMany(
-  { "features": { $exists: true } },
-  { $inc: { "price": 33 } }
-)
+### Оновити опис товару:
+#### змінить існуючі значення певної характеристики
+```cassandraql
+update website.items set attrs['os'] = 'watchOS 12' where category = 'watch' and price=100 and item_id=1;
 ```
-![screenshot11](./screenshots/screenshot11.png)
-
-
-
-### Створіть кілька замовлень з різними наборами товарів, але так щоб один з товарів був у декількох замовленнях
-
-```shell
-db.orders.insertMany([
-  {
-    "_id": 100,
-	"order_number" : 200000,
-	"date" : ISODate("2026-01-01"),
-	"total_sum" : 1923.4,
-	"customer" : { "name" : "Oleksandr", "surname" : "Kvitka", "phones" : [ 1111, 2222], "address" : "Shevcheko 7, Vinnytsia, UA" },
-	"payment" : { "card_owner" : "Oleksandr Kvitka", "cardId" : 12345678 },
-	"items_id" : [1, 3]
-  },
-  {
-    "_id": 101,
-	"order_number" : 200001,
-	"date" : ISODate("2026-01-02"),
-	"total_sum" : 223.3,
-	"customer" : { "name" : "Petro", "surname" : "Velykyy", "phones" : [ 3333], "address" : "Privitna 98, Cherkasy, UA" },
-	"payment" : { "card_owner" : "Petro Vekykyy", "cardId" : 23456789 },
-	"items_id" : [3, 5]
-  },
-  {
-    "_id": 102,
-	"order_number" : 200002,
-	"date" : ISODate("2026-01-03"),
-	"total_sum" : 321.9,
-	"customer" : { "name" : "Marichka", "surname" : "Mudra", "phones" : [ 4444], "address" : "Sobornosty 34, Lviv, UA" },
-	"payment" : { "card_owner" : "Marichka Mudra", "cardId" : 34567890 },
-	"items_id" : [5, 7]
-  },
-  {
-    "_id": 103,
-	"order_number" : 200003,
-	"date" : ISODate("2026-01-04"),
-	"total_sum" : 1000.9,
-	"customer" : { "name" : "Marichka", "surname" : "Mudra", "phones" : [ 4444], "address" : "Sobornosty 34, Lviv, UA" },
-	"payment" : { "card_owner" : "Marichka Mudra", "cardId" : 34567890 },
-	"items_id" : [2, 6]
-  }
-])
+![screnshot8](./screenshots/screenshot8.png)
+#### додайте нові властивості (характеристики) товару
+```cassandraql
+update website.items set attrs = attrs + {'storage': '128GB'} where category = 'watch' and price=90 and item_id=2;
 ```
-![screenshot12](./screenshots/screenshot12.png)
+![screnshot9](./screenshots/screenshot9.png)
 
-
-
-### Виведіть всі замовлення
-```shell
-db.orders.find({})
+#### видалить характеристику товару
+```cassandraql
+delete attrs['os']
+from website.items
+where category = 'tv' and price = 750 and item_id = 5;
 ```
-![screenshot13](./screenshots/screenshot13.png)
+![screnshot10](./screenshots/screenshot10.png)
 
+## Part 1.2
 
+I didn't manage to fit all the required queries into a single table with requirements:
+ - У запитах заборонено використовувати ALLOW FILTERING
+ - Для кожного замовника повинна бути можливість швидко шукати його замовлення і виконувати по них запити
+ - Для перших двох частин завдання для роботи та взаємодії з Cassandra достатньо використовувати командний рядок та мову запитів CQL
 
-### Виведіть замовлення з вартістю більше певного значення
-```shell
-db.orders.find({ "total_sum": { $gt: 1001 }})
+ So I will create 3 tables:
+ - orders_by_time - customer orders sorted by an order time
+ - orders_by_total_and_time - customer orders sorted by total price and order time
+ - orders_total - customer orders total
+```cassandraql
+create table website.orders_by_time (
+    customer_id int,
+    ordered_at timestamp,
+    order_id int,
+    item_ids set<int>,
+    total_price int,
+    primary key ( (customer_id), ordered_at, order_id )
+) with clustering order by (ordered_at desc, order_id desc);
+
+create index orders_item_ids on website.orders_by_time(item_ids);
+
+create table website.orders_by_total_and_time
+(
+    customer_id int,
+    total_price int,
+    ordered_at  timestamp,
+    order_id    int,
+    item_ids    set<int>,
+    primary key ( (customer_id), total_price, ordered_at, order_id)
+) with clustering order by (total_price desc, ordered_at desc, order_id desc);
+                                              
+create table website.orders_total (
+    customer_id int,
+    total_spent int,
+    total_count int,
+    primary key ( (customer_id) )
+);
+
 ```
-![screenshot14](./screenshots/screenshot14.png)
 
-
-
-### Знайдіть замовлення зроблені одним замовником
-```shell
-db.orders.find({ "customer.name": "Petro", "customer.surname": "Velykyy" })
+### Напишіть запит, який показує структуру створеної таблиці (команда DESCRIBE)
+```cassandraql
+describe website.orders_by_time;
 ```
-![screenshot15](./screenshots/screenshot15.png)
+![screnshot11](./screenshots/screenshot11.png)
 
-
-
-### Знайдіть всі замовлення з певним товаром (товарами) (шукати можна по ObjectId)
-```shell
-db.orders.find({ "items_id": { "$in": [3, 6]}})
+```cassandraql
+describe website.orders_by_total_and_time;
 ```
-![screenshot16](./screenshots/screenshot16.png)
+![screnshot12](./screenshots/screenshot12.png)
 
-
-
-### Додайте в усі замовлення з певним товаром ще один товар і збільште існуючу вартість замовлення на деяке значення Х
-```shell
-db.orders.updateMany(
-  { "items_id": { "$in": [6]}},
-  { $addToSet: { "items_id": 1}}
-)
+```cassandraql
+describe website.orders_total;
 ```
-![screenshot17](./screenshots/screenshot17.png)
+![screnshot13](./screenshots/screenshot13.png)
 
+### Preparing data
+```cassandraql
+-- customer 1
+insert into website.orders_by_time(customer_id, ordered_at, order_id, total_price, item_ids) values (1, '2025-01-01T01:00:00Z', 1, 512, {1, 3, 5});
+insert into website.orders_by_time(customer_id, ordered_at, order_id, total_price, item_ids) values (1, '2025-01-10T01:00:00Z', 2, 256, {2, 6});
 
+insert into website.orders_by_total_and_time(customer_id, total_price, ordered_at, order_id, item_ids) values (1, 512, '2025-01-10T01:00:00Z', 1, {2, 6});
+insert into website.orders_by_total_and_time(customer_id, total_price, ordered_at, order_id, item_ids) values (1, 256, '2025-01-10T01:00:00Z', 2, {2, 6});
 
-### Виведіть тільки інформацію про кастомера і номери кредитної карт, для замовлень вартість яких перевищує певну суму
-```shell
-db.orders.find(
-  { "total_sum": { $gt: 1000 }},
-  { "_id": 0, "customer.name": 1, "customer.surname": 1, "payment.cardId": 1},
-)
+insert into website.orders_total(customer_id, total_spent, total_count) values (1, 768, 2);
+
+-- customer 2
+insert into website.orders_by_time(customer_id, ordered_at, order_id, total_price, item_ids) values (2, '2026-01-01T01:00:00Z', 3, 1024, {3, 7});
+
+insert into website.orders_by_total_and_time(customer_id, total_price, ordered_at, order_id, item_ids) values (2, 1024, '2026-01-10T01:00:00Z', 3, {3, 7});
+
+insert into website.orders_total(customer_id, total_spent, total_count) values (2, 1024, 1);
 ```
-![screenshot18](./screenshots/screenshot18.png)
-
-
-
-### Видаліть товар з замовлень, зроблених за певний період дат
-```shell
-db.orders.updateMany({ 
-  $and: [ 
-    { "date": { $gte: ISODate("2026-01-02"), $lte: ISODate("2026-01-06") } }, 
-    { "items_id": { $in: [ 1 ]}}
-  ] 
-},
-{
-  $pull: { "items_id": 1 }
-}
-)
+```cassandraql
+select * from website.orders_by_time;
+select * from website.orders_by_total_and_time;
+select * from website.orders_total;
 ```
-![screenshot19](./screenshots/screenshot19.png)
+![screnshot14](./screenshots/screenshot14.png)
 
-
-
-### Перейменуйте у всіх замовлення ім'я (прізвище) замовника
-```shell
-db.orders.updateMany(
-  { $and:[ {"customer.name": "Marichka"}, {"customer.surname": "Mudra"} ] },
-  { $set: { "customer.name": "Olena" }}
-)
+### Для замовника виведіть всі його замовлення відсортовані за часом коли вони були зроблені
+```cassandraql
+select * from website.orders_by_time where customer_id = 1 order by ordered_at, order_id;
 ```
-![screenshot20](./screenshots/screenshot20.png)
+![screnshot15](./screenshots/screenshot15.png)
 
-
-
-### Для певного замовлення виведіть прізвище кастомера та товари у замовлені підставивши замість ref/ObjectId("***") назви товарів та їх вартість (аналог join-а між таблицями orders та items).
-```shell
-db.orders.aggregate([
-  { $match: { "_id": 101 }},
-  { $lookup: {
-      "from": "products",
-      "localField": "items_id",
-      "foreignField": "_id",
-      "as": "items"
-    }
-  },
-  {
-    $project: {
-      "_id": 0,
-      "customer.surname": "$customer.surname",
-      "items": {
-        $map: {
-          "input": "$items",
-          "as": "p",
-          "in": {
-            "category": "$$p.category",
-            "model": "$$p.model",
-            "producer": "$$p.producer",
-            "price": "$$p.price"
-          }
-        }
-      }
-    }
-  }
-])
+### Для замовника знайдіть замовлення з певним товаром
+```cassandraql
+select * from website.orders_by_time where customer_id = 1 and item_ids contains 2;
 ```
-![screenshot21](./screenshots/screenshot21.png)
+![screnshot16](./screenshots/screenshot16.png)
 
+### Для замовника знайдіть замовлення за певний період часу і їх кількість
+```cassandraql
+select * from website.orders_by_time
+where customer_id = 1
+  and ordered_at >= '2025-01-01T00:00:00Z'
+  and ordered_at <= '2025-01-10T00:00:00Z';
 
-
-### Створіть Сapped collection яка б містила 5 останніх відгуків на наш інтернет-магазин. Структуру запису визначіть самостійно. Перевірте що при досягненні обмеження старі відгуки будуть затиратись
-
-```shell
-db.createCollection( "orders_reviews", { capped: true, size: 4096, max: 5 } )
-db.orders_reviews.insertMany([
-  { "_id": 1, "orderId": 1, "review": "Fast shipping, great quality."},
-  { "_id": 2, "orderId": 5, "review": "Excellent value for money."},
-  { "_id": 3, "orderId": 2, "review": "Customer support was helpful."},
-  { "_id": 4, "orderId": 3, "review": "Works exactly as described."},
-  { "_id": 5, "orderId": 1, "review": "Sleek design, easy setup."}
-])
-db.orders_reviews.find({})
-db.orders_reviews.insertMany([{ "_id": 6, "orderId": 9, "review": "Would definitely buy again."}])
-db.orders_reviews.find({})
+select count(*) from website.orders_by_time
+where customer_id = 1
+  and ordered_at >= '2025-01-01T00:00:00Z'
+  and ordered_at <= '2025-01-10T00:00:00Z';
 ```
-![screenshot22](./screenshots/screenshot22.png)
+![screnshot17](./screenshots/screenshot17.png)
 
+### Для кожного замовників визначте суму на яку були зроблені усі його замовлення
+```cassandraql
+-- Warnings : Aggregation query used without partition key
+select customer_id, sum(total_price) from website.orders_by_time where customer_id group by customer_id;
+
+-- Warnings : Aggregation query used on multiple partition keys (IN restriction)
+select customer_id, sum(total_price) from website.orders_by_time where customer_id in (1, 2) group by customer_id;
+
+-- No warnings
+select customer_id, sum(total_price) from website.orders_by_time where customer_id = 1 group by customer_id;
+select customer_id, sum(total_price) from website.orders_by_time where customer_id = 2 group by customer_id;
+```
+![screnshot18](./screenshots/screenshot18.png)
+
+Ideally, it should be preaggregated and stored in a separate table.
+```cassandraql
+select * from website.orders_total;
+```
+![screnshot19](./screenshots/screenshot19.png)
+
+### Для кожного замовників визначте замовлення з максимальною вартістю
+```cassandraql
+select * from website.orders_by_total_and_time per partition limit 1;
+```
+![screnshot20](./screenshots/screenshot20.png)
+
+### Модифікуйте певне замовлення додавши / видаливши один або кілька товарів при цьому також змінюючи вартість замовлення
+```cassandraql
+update website.orders_by_time
+set item_ids = item_ids + {10}, total_price = 1152
+where customer_id = 2 and ordered_at = '2026-01-01T01:00:00Z' and order_id = 3;
+
+-- as price is a part of primary key we need to delete and insert data
+delete
+from website.orders_by_total_and_time
+where customer_id = 2 and total_price = 1024 and ordered_at = '2026-01-10T01:00:00Z' and order_id = 3;
+
+insert into website.orders_by_total_and_time(customer_id, total_price, ordered_at, order_id, item_ids) values (2, 1152, '2026-01-10T01:00:00Z', 3, {3, 7, 10});
+
+-- Keeping things consistent
+update website.orders_total set total_spent = 1152 where customer_id = 2;
+
+```
+![screnshot21](./screenshots/screenshot21.png)
+
+### Для кожного замовлення виведіть час коли його ціна були занесена в базу (SELECT WRITETIME)
+```cassandraql
+select customer_id, ordered_at, order_id, total_price, item_ids, writetime(total_price) from website.orders_by_time;
+```
+![screnshot22](./screenshots/screenshot22.png)
+
+### Створіть замовлення з певним часом життя (TTL), після якого воно видалиться 
+```cassandraql
+insert into website.orders_by_time(customer_id, ordered_at, order_id, total_price, item_ids)
+values (3, '2026-01-10T01:00:00Z', 4, 2048, {15, 20})
+using ttl 300;
+```
+![screnshot23](./screenshots/screenshot23.png)
+
+After 5 minutes
+![screnshot24](./screenshots/screenshot24.png)
 
 
 ## Part 2
 
-Тестування продуктивності counter у MongoDB
+Тестування продуктивності counter у Cassandra.
 
-Використати MongoDB (з однією нодою) у якості сховища для Завдання 1 з Web-counter, і провести тест продуктивності для 10 клієнтів які одночасно роблять по 10К викликів кожен
+Використати Cassandra (з однією нодою) у якості сховища для Завдання 1 з Web-counter, і провести тест продуктивності для 10 клієнтів які одночасно роблять по 10К викликів кожен.
 
-### Результат
+### Schema
+Created during the app startup [CounterService](./src/main/java/com/example/ds/CounterService.java)
+
+### Result
 
 [Prerequisites](#Prerequisites)
 
@@ -354,7 +314,7 @@ Run the test:
 ```shell
 ./mvnw gatling:test -Dgatling.simulationClass=com.example.ds.WebCounterSimulation
 ```
-![screenshot23](./screenshots/screenshot23.png)
+![screenshot25](./screenshots/screenshot25.png)
 
 Increment
 ```shell
@@ -363,4 +323,8 @@ curl -X POST --location "http://localhost:8080/counter/inc" -H "Content-Type: ap
 Get current count
 ```shell
 curl -X GET --location "http://localhost:8080/counter" -H "Content-Type: application/json"
+```
+Reset
+```shell
+curl -X POST --location "http://localhost:8080/counter/reset" -H "Content-Type: application/json"
 ```
