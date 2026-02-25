@@ -1,51 +1,12 @@
 services:
-  cassandra-1:
-    image: cassandra:5.0.6-bookworm
-    container_name: cassandra-1
-    environment:
-      CASSANDRA_CLUSTER_NAME: "DDTask5"
-      CASSANDRA_SEEDS: "cassandra-1"
-      MAX_HEAP_SIZE: 512m
-      HEAP_NEWSIZE: 128m
-    healthcheck:
-      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
+  neo4j:
+    image: neo4j:2026.01.4-community-trixie
+    container_name: neo4j
+    restart: always
     ports:
-      - "9042:9042"
-
-  cassandra-2:
-    image: cassandra:5.0.6-bookworm
-    container_name: cassandra-2
+      - "7474:7474"
+      - "7687:7687"
     environment:
-      CASSANDRA_CLUSTER_NAME: "DDTask5"
-      CASSANDRA_SEEDS: "cassandra-1"
-      MAX_HEAP_SIZE: 512m
-      HEAP_NEWSIZE: 128m
-    depends_on:
-      cassandra-1:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-
-  cassandra-3:
-    image: cassandra:5.0.6-bookworm
-    container_name: cassandra-3
-    environment:
-      CASSANDRA_CLUSTER_NAME: "DDTask5"
-      CASSANDRA_SEEDS: "cassandra-1"
-      MAX_HEAP_SIZE: 512m
-      HEAP_NEWSIZE: 128m
-    depends_on:
-      cassandra-2:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "cqlsh", "-e", "describe keyspaces"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
+      - NEO4J_AUTH=neo4j/neo4jpass
+      - NEO4J_ACCEPT_LICENSE_AGREEMENT=yes
 

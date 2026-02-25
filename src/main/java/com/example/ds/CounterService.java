@@ -1,11 +1,12 @@
 package com.example.ds;
 
-import com.datastax.oss.driver.api.core.CqlSession;
-import com.datastax.oss.driver.api.core.cql.Row;
-import com.datastax.oss.driver.api.core.type.DataTypes;
-import com.datastax.oss.driver.api.querybuilder.SchemaBuilder;
-import com.datastax.oss.driver.api.querybuilder.schema.CreateTableWithOptions;
-import java.util.Iterator;
+
+import static org.neo4j.driver.Values.parameters;
+
+import org.neo4j.driver.Driver;
+import org.neo4j.driver.Result;
+import org.neo4j.driver.Session;
+import org.neo4j.driver.SessionConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -15,57 +16,87 @@ import org.springframework.stereotype.Service;
 @Service
 public class CounterService {
   private static final Logger log = LoggerFactory.getLogger(CounterService.class);
-  private final CqlSession cqlSession;
+  public static final String ITEM_ID = "KaSim";
+  private final Driver driver;
 
-  public CounterService(CqlSession cqlSession) {
-    this.cqlSession = cqlSession;
+  public CounterService(Driver driver) {
+    this.driver = driver;
   }
 
   public void increment() {
-    cqlSession.execute("update webscale.likes set likes_cnt = likes_cnt + 1 where user_id = 1");
+    String cypher =
+        """
+            MATCH (i:Item {id: $itemId})
+            SET i.likes = i.likes + 1
+            RETURN i.likes AS likes
+            """;
+
+    executeQuery(cypher, ITEM_ID);
   }
 
   public void reset() {
-    Long v = get();
-    if (v > 0L) {
-      cqlSession.execute(
-          "update webscale.likes set likes_cnt = likes_cnt - %d where user_id = 1".formatted(v));
-      log.info("Counter reset");
+    String cypher =
+        """
+            match (i:Item {id: $itemId})
+            set i.likes = 0
+            return i.likes AS likes
+            """;
+
+    executeQuery(cypher, ITEM_ID);
+    log.info("Likes field reset for item {}", ITEM_ID);
+  }
+
+  private void executeQuery(String cypher, String itemId) {
+    try (Session session = newSession()) {
+      session.executeWriteWithoutResult(
+          tx -> {
+            Result result = tx.run(cypher, parameters("itemId", itemId));
+            if (!result.hasNext()) {
+              throw new IllegalArgumentException("Item not found: " + itemId);
+            }
+            result.consume();
+          });
     }
   }
 
   public Long get() {
-    Iterator<Row> iter =
-        cqlSession.execute("select likes_cnt from webscale.likes where user_id = 1").iterator();
-    if (iter.hasNext()) {
+    String cypher =
+        """
+            MATCH (i:Item {id: $itemId})
+            RETURN coalesce(i.likes, 0) AS likes
+            """;
 
-      return iter.next().get(0, Long.class);
+    try (Session session = newSession()) {
+      return session.executeRead(
+          tx -> {
+            Result result = tx.run(cypher, parameters("itemId", ITEM_ID));
+            if (!result.hasNext()) {
+              throw new IllegalArgumentException("Item not found: " + ITEM_ID);
+            }
+            return result.single().get("likes").asLong();
+          });
     }
-
-    return 0L;
   }
 
   @EventListener(ApplicationReadyEvent.class)
   public void onApplicationReadyEvent() {
-    createKeyspace(cqlSession, "webscale");
-    createTable(cqlSession, "webscale", "likes");
+    precreateLikesField(ITEM_ID);
     reset();
   }
 
-  public static void createKeyspace(CqlSession session, String keyspaceName) {
-    session.execute(
-        SchemaBuilder.createKeyspace(keyspaceName).ifNotExists().withSimpleStrategy(1).build());
-    log.info("Keyspace {} created", keyspaceName);
+  private Session newSession() {
+    return driver.session(SessionConfig.forDatabase("neo4j"));
   }
 
-  public static void createTable(CqlSession session, String keyspace, String tableName) {
-    CreateTableWithOptions createTable =
-        SchemaBuilder.createTable(keyspace, tableName)
-            .ifNotExists()
-            .withPartitionKey("user_id", DataTypes.INT)
-            .withColumn("likes_cnt", DataTypes.COUNTER);
+  public void precreateLikesField(String itemId) {
+    String cypher =
+        """
+            match (i:Item {id: $itemId})
+            set i.likes = coalesce(i.likes, 0)
+            return i.likes AS likes
+            """;
 
-    session.execute(createTable.build());
-    log.info("Table {} created", tableName);
+    executeQuery(cypher, itemId);
+    log.info("Likes field precreated for item {}", itemId);
   }
 }
