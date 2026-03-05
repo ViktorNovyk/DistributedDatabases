@@ -6,24 +6,28 @@ import static io.gatling.javaapi.http.HttpDsl.*;
 import io.gatling.javaapi.core.*;
 import io.gatling.javaapi.http.*;
 import java.time.Duration;
-import java.time.temporal.ChronoUnit;
 
-public  class WebCounterSimulation extends Simulation {
+public class WebCounterMajoritySimulation extends Simulation {
+  private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
+  private static final int MAX_RETRIES = 10;
 
   HttpProtocolBuilder httpProtocol =
       http.baseUrl("http://localhost:8080")
           .acceptHeader("application/json")
           .contentTypeHeader("application/json");
 
+  ChainBuilder incrementOnce =
+      exec(
+          http("request_inc_majority")
+              .post("/counter/inc")
+              .queryParam("writeConcern", "majority")
+              .requestTimeout(REQUEST_TIMEOUT)
+              .check(status().is(200)));
+
   ScenarioBuilder scn =
       scenario("Increment 10 clients")
           .repeat(10000)
-          .on(
-              exec(
-                  http("request_inc")
-                      .post("/counter/inc")
-                      .requestTimeout(Duration.of(5L, ChronoUnit.MINUTES))
-                      .check(status().is(200))));
+          .on(tryMax(MAX_RETRIES).on(incrementOnce).exitHereIfFailed());
 
   ScenarioBuilder checkScn =
       scenario("Check count")

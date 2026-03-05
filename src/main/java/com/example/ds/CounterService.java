@@ -1,102 +1,59 @@
 package com.example.ds;
 
-
-import static org.neo4j.driver.Values.parameters;
-
-import org.neo4j.driver.Driver;
-import org.neo4j.driver.Result;
-import org.neo4j.driver.Session;
-import org.neo4j.driver.SessionConfig;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import com.mongodb.WriteConcern;
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.FindOneAndUpdateOptions;
+import com.mongodb.client.model.ReturnDocument;
+import com.mongodb.client.model.Updates;
+import java.util.Locale;
+import org.bson.Document;
+import org.bson.conversions.Bson;
 import org.springframework.stereotype.Service;
 
 @Service
 public class CounterService {
-  private static final Logger log = LoggerFactory.getLogger(CounterService.class);
-  public static final String ITEM_ID = "KaSim";
-  private final Driver driver;
+  public static final Bson idFilter = Filters.eq("_id", 1);
+  private final MongoCollection<Document> collection;
 
-  public CounterService(Driver driver) {
-    this.driver = driver;
+  public CounterService(MongoCollection<Document> counterCollection) {
+    this.collection = counterCollection;
   }
 
-  public void increment() {
-    String cypher =
-        """
-            MATCH (i:Item {id: $itemId})
-            SET i.likes = i.likes + 1
-            RETURN i.likes AS likes
-            """;
-
-    executeQuery(cypher, ITEM_ID);
+  public Number increment(String writeConcern) {
+    WriteConcern effectiveWriteConcern = resolveWriteConcern(writeConcern);
+    Bson updater = Updates.inc("counter", 1);
+    FindOneAndUpdateOptions options =
+        new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER);
+    return collection
+        .withWriteConcern(effectiveWriteConcern)
+        .findOneAndUpdate(idFilter, updater, options)
+        .get("counter", Number.class);
   }
 
-  public void reset() {
-    String cypher =
-        """
-            match (i:Item {id: $itemId})
-            set i.likes = 0
-            return i.likes AS likes
-            """;
-
-    executeQuery(cypher, ITEM_ID);
-    log.info("Likes field reset for item {}", ITEM_ID);
-  }
-
-  private void executeQuery(String cypher, String itemId) {
-    try (Session session = newSession()) {
-      session.executeWriteWithoutResult(
-          tx -> {
-            Result result = tx.run(cypher, parameters("itemId", itemId));
-            if (!result.hasNext()) {
-              throw new IllegalArgumentException("Item not found: " + itemId);
-            }
-            result.consume();
-          });
+  public Number get() {
+    try (var item = collection.find(idFilter).iterator()) {
+      return item.next().get("counter", Number.class);
     }
   }
 
-  public Long get() {
-    String cypher =
-        """
-            MATCH (i:Item {id: $itemId})
-            RETURN coalesce(i.likes, 0) AS likes
-            """;
+  public Number reset() {
+    Bson updater = Updates.set("counter", 0);
+    FindOneAndUpdateOptions options =
+        new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER);
+    return collection.findOneAndUpdate(idFilter, updater, options).get("counter", Number.class);
+  }
 
-    try (Session session = newSession()) {
-      return session.executeRead(
-          tx -> {
-            Result result = tx.run(cypher, parameters("itemId", ITEM_ID));
-            if (!result.hasNext()) {
-              throw new IllegalArgumentException("Item not found: " + ITEM_ID);
-            }
-            return result.single().get("likes").asLong();
-          });
+  private WriteConcern resolveWriteConcern(String writeConcern) {
+    if (writeConcern == null || writeConcern.isBlank()) {
+      return collection.getWriteConcern();
     }
-  }
-
-  @EventListener(ApplicationReadyEvent.class)
-  public void onApplicationReadyEvent() {
-    precreateLikesField(ITEM_ID);
-    reset();
-  }
-
-  private Session newSession() {
-    return driver.session(SessionConfig.forDatabase("neo4j"));
-  }
-
-  public void precreateLikesField(String itemId) {
-    String cypher =
-        """
-            match (i:Item {id: $itemId})
-            set i.likes = coalesce(i.likes, 0)
-            return i.likes AS likes
-            """;
-
-    executeQuery(cypher, itemId);
-    log.info("Likes field precreated for item {}", itemId);
+    String normalized = writeConcern.trim().toLowerCase(Locale.ROOT);
+    return switch (normalized) {
+      case "1" -> WriteConcern.W1;
+      case "majority" -> WriteConcern.MAJORITY;
+      default ->
+          throw new IllegalArgumentException("not supported write concern: " + writeConcern);
+    };
   }
 }

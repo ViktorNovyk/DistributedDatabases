@@ -1,12 +1,50 @@
 services:
-  neo4j:
-    image: neo4j:2026.01.4-community-trixie
-    container_name: neo4j
-    restart: always
+  mongo1:
+    image: mongo:8.2.4-noble
+    hostname: mongo1
+    container_name: mongo1
     ports:
-      - "7474:7474"
-      - "7687:7687"
-    environment:
-      - NEO4J_AUTH=neo4j/neo4jpass
-      - NEO4J_ACCEPT_LICENSE_AGREEMENT=yes
-
+      - "27017:27017"
+    command: ["mongod", "--replSet", "myReplicaSet", "--bind_ip_all"]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host localhost --eval 'db.adminCommand({ ping: 1 })' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  mongo2:
+    image: mongo:8.2.4-noble
+    hostname: mongo2
+    container_name: mongo2
+    ports:
+      - "27018:27017"
+    command: ["mongod", "--replSet", "myReplicaSet", "--bind_ip_all"]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host localhost --eval 'db.adminCommand({ ping: 1 })' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  mongo3:
+    image: mongo:8.2.4-noble
+    hostname: mongo3
+    container_name: mongo3
+    ports:
+      - "27019:27017"
+    command: ["mongod", "--replSet", "myReplicaSet", "--bind_ip_all"]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --host localhost --eval 'db.adminCommand({ ping: 1 })' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  mongo-setup:
+    image: mongo:8.2.4-noble
+    depends_on:
+      mongo1:
+        condition: service_healthy
+      mongo2:
+        condition: service_healthy
+      mongo3:
+        condition: service_healthy
+    volumes:
+      - ./scripts:/scripts:ro
+    restart: "no"
+    entrypoint: [ "bash", "/scripts/mongo_setup.sh"]

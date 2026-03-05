@@ -1,0 +1,7 @@
+services:
+  ds-app:
+    image: ds:t7
+    hostname: ds-app
+    container_name: ds-app
+    ports:
+      - "8080:8080"
