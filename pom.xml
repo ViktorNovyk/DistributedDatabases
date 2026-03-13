@@ -37,9 +37,8 @@
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.mongodb</groupId>
-            <artifactId>mongodb-driver-sync</artifactId>
-            <version>5.6.2</version>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-cassandra</artifactId>
         </dependency>
         <dependency>
             <groupId>io.gatling.highcharts</groupId>
@@ -80,7 +79,7 @@
                         <image>eclipse-temurin:25.0.2_10-jre-noble</image>
                     </from>
                     <to>
-                        <image>ds:t7</image>
+                        <image>ds:t8</image>
                     </to>
                 </configuration>
             </plugin>

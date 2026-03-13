@@ -1,6 +1,6 @@
 services:
   ds-app:
-    image: ds:t7
+    image: ds:t8
     hostname: ds-app
     container_name: ds-app
     ports:

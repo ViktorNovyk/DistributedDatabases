@@ -1,59 +1,78 @@
 package com.example.ds;
 
-import com.mongodb.WriteConcern;
-import com.mongodb.client.MongoCollection;
-import com.mongodb.client.model.Filters;
-import com.mongodb.client.model.FindOneAndUpdateOptions;
-import com.mongodb.client.model.ReturnDocument;
-import com.mongodb.client.model.Updates;
-import java.util.Locale;
-import org.bson.Document;
-import org.bson.conversions.Bson;
+import com.datastax.oss.driver.api.core.ConsistencyLevel;
+import com.datastax.oss.driver.api.core.CqlSession;
+import com.datastax.oss.driver.api.core.cql.Row;
+import com.datastax.oss.driver.api.core.cql.SimpleStatement;
+import com.datastax.oss.driver.api.core.type.DataTypes;
+import com.datastax.oss.driver.api.querybuilder.SchemaBuilder;
+import com.datastax.oss.driver.api.querybuilder.schema.CreateTableWithOptions;
+import java.util.Iterator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 @Service
 public class CounterService {
-  public static final Bson idFilter = Filters.eq("_id", 1);
-  private final MongoCollection<Document> collection;
+  private static final Logger log = LoggerFactory.getLogger(CounterService.class);
+  private final CqlSession cqlSession;
 
-  public CounterService(MongoCollection<Document> counterCollection) {
-    this.collection = counterCollection;
+  public CounterService(CqlSession cqlSession) {
+    this.cqlSession = cqlSession;
   }
 
-  public Number increment(String writeConcern) {
-    WriteConcern effectiveWriteConcern = resolveWriteConcern(writeConcern);
-    Bson updater = Updates.inc("counter", 1);
-    FindOneAndUpdateOptions options =
-        new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER);
-    return collection
-        .withWriteConcern(effectiveWriteConcern)
-        .findOneAndUpdate(idFilter, updater, options)
-        .get("counter", Number.class);
+  public void increment(final ConsistencyLevel cl) {
+    SimpleStatement simpleStatement =
+        SimpleStatement.builder(
+                "update webscale.likes set likes_cnt = likes_cnt + 1 where user_id = 1")
+            .setConsistencyLevel(cl)
+            .build();
+    cqlSession.execute(simpleStatement);
   }
 
-  public Number get() {
-    try (var item = collection.find(idFilter).iterator()) {
-      return item.next().get("counter", Number.class);
+  public void reset() {
+    Long v = get();
+    if (v > 0L) {
+      cqlSession.execute(
+          "update webscale.likes set likes_cnt = likes_cnt - %d where user_id = 1".formatted(v));
+      log.info("Counter reset");
     }
   }
 
-  public Number reset() {
-    Bson updater = Updates.set("counter", 0);
-    FindOneAndUpdateOptions options =
-        new FindOneAndUpdateOptions().upsert(true).returnDocument(ReturnDocument.AFTER);
-    return collection.findOneAndUpdate(idFilter, updater, options).get("counter", Number.class);
+  public Long get() {
+    Iterator<Row> iter =
+        cqlSession.execute("select likes_cnt from webscale.likes where user_id = 1").iterator();
+    if (iter.hasNext()) {
+
+      return iter.next().get(0, Long.class);
+    }
+
+    return 0L;
   }
 
-  private WriteConcern resolveWriteConcern(String writeConcern) {
-    if (writeConcern == null || writeConcern.isBlank()) {
-      return collection.getWriteConcern();
-    }
-    String normalized = writeConcern.trim().toLowerCase(Locale.ROOT);
-    return switch (normalized) {
-      case "1" -> WriteConcern.W1;
-      case "majority" -> WriteConcern.MAJORITY;
-      default ->
-          throw new IllegalArgumentException("not supported write concern: " + writeConcern);
-    };
+  @EventListener(ApplicationReadyEvent.class)
+  public void onApplicationReadyEvent() {
+    createKeyspace(cqlSession, "webscale");
+    createTable(cqlSession, "webscale", "likes");
+    reset();
+  }
+
+  public static void createKeyspace(CqlSession session, String keyspaceName) {
+    session.execute(
+        SchemaBuilder.createKeyspace(keyspaceName).ifNotExists().withSimpleStrategy(3).build());
+    log.info("Keyspace {} created", keyspaceName);
+  }
+
+  public static void createTable(CqlSession session, String keyspace, String tableName) {
+    CreateTableWithOptions createTable =
+        SchemaBuilder.createTable(keyspace, tableName)
+            .ifNotExists()
+            .withPartitionKey("user_id", DataTypes.INT)
+            .withColumn("likes_cnt", DataTypes.COUNTER);
+
+    session.execute(createTable.build());
+    log.info("Table {} created", tableName);
   }
 }

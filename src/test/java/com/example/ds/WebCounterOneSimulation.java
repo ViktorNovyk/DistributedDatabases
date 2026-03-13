@@ -7,7 +7,7 @@ import io.gatling.javaapi.core.*;
 import io.gatling.javaapi.http.*;
 import java.time.Duration;
 
-public class WebCounterMajoritySimulation extends Simulation {
+public class WebCounterOneSimulation extends Simulation {
   private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
   private static final int MAX_RETRIES = 10;
 
@@ -18,9 +18,9 @@ public class WebCounterMajoritySimulation extends Simulation {
 
   ChainBuilder incrementOnce =
       exec(
-          http("request_inc_majority")
+          http("request_inc_w1")
               .post("/counter/inc")
-              .queryParam("writeConcern", "majority")
+              .queryParam("cl", "ONE")
               .requestTimeout(REQUEST_TIMEOUT)
               .check(status().is(200)));
 
